@@ -9,7 +9,7 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-Investigation%20Portal-FF4B4B?logo=streamlit&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-Heatmaps%20%26%20Trends-3F4F75?logo=plotly&logoColor=white)
 
-**[🚀 Live Investigation Portal](https://device-id-accuracy-monitor.streamlit.app/)** · [🔍 SQL Models](sql/02_dbt_style_models.sql) · [📈 Anomaly Detection](src/03_anomaly_detection.py) · [🖥️ App](app.py)
+**[🚀 Live Investigation Portal](https://device-id-accuracy-monitor.streamlit.app/)** *(replace with your deployed Streamlit URL)* · [🔍 SQL Models](sql/02_dbt_style_models.sql) · [📈 Anomaly Detection](src/03_anomaly_detection.py) · [🖥️ App](app.py)
 
 <img src="docs/portal_overview.png" width="900" alt="Investigation portal overview">
 
