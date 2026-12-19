@@ -9,9 +9,9 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-Investigation%20Portal-FF4B4B?logo=streamlit&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-Heatmaps%20%26%20Trends-3F4F75?logo=plotly&logoColor=white)
 
-**[🚀 Live Investigation Portal](https://device-id-accuracy-monitor.streamlit.app/)· [🔍 SQL Models](sql/02_dbt_style_models.sql) · [📈 Anomaly Detection](src/03_anomaly_detection.py) · [🖥️ App](app.py)
+**[🚀 Live Investigation Portal](https://device-id-accuracy-monitor.streamlit.app/)** · [🔍 SQL Models](sql/02_dbt_style_models.sql) · [📈 Anomaly Detection](src/03_anomaly_detection.py) · [🖥️ App](app.py)
 
-<!-- Add a screenshot of the portal here, e.g. ![Portal overview](docs/portal_overview.png) -->
+<img src="docs/portal_overview.png" width="900" alt="Investigation portal overview">
 
 </div>
 
@@ -89,6 +89,20 @@ Written from the viewpoint of an internal **Identification Accuracy & Customer S
 - **Fintech is the portfolio's weak spot.** It is **29.1%** of traffic but **44.4%** of all errors and **73.6%** of the collisions. The three Fintech customers have the highest overall error rates (5.2%–5.6%).
 - **Each incident hits one segment hard.** In the Safari wave, other browsers stayed at about 3.0% error, which shows the problem is specific to Safari 18.0 and not platform-wide. Acme's non-incognito traffic in its spike window ran at 1.8%.
 - **Confidence scores drop on errors.** Average confidence is **0.960** on correct events, **0.639** on fragmentations and **0.722** on collisions, so confidence drift is a useful early signal. *(In this synthetic data the separation is perfect by construction; see Caveats.)*
+
+### 2.2b Counts vs rates: why the biggest numbers are not the biggest problems
+
+Ranking by raw error **count** points at the busiest segments. Ranking by error **rate** points at the real problems:
+
+| Segment | Errors | Share of traffic | Error rate |
+|---|---:|---:|---:|
+| Chrome 130 (most errors by count) | 1,030 | 34.2% | **3.01%** |
+| **Safari 18.0** | 854 | 10.0% | **8.56%** |
+| Chrome 131 | 642 | 22.0% | 2.92% |
+| `residential` IPs (most errors by count) | 1,371 | 51.7% | **2.65%** |
+| **`vpn_proxy` IPs** | 1,083 | 9.0% | **11.98%** |
+
+Chrome 130 and residential traffic top the count rankings because they are the largest segments, and their rates sit at the portfolio baseline (about 3%). **Safari 18.0** errs at about 3× that baseline and **VPN/proxy** traffic at about 4×.
 
 ### 2.3 Detected anomalies (`z ≥ 2.0` and error rate ≥ 5%)
 
@@ -205,13 +219,31 @@ The staging view defines an **error** as `visitor_id <> true_baseline_visitor_id
 
 | Component | What it does |
 |---|---|
-| **KPI strip** | Total events, portfolio accuracy, FN fragmentation rate and FP collision rate, each with period-over-period change |
-| **Overview tab** | Two-row chart: global accuracy trend above confidence-score drift over time |
-| **Root Causes tab** | Browser and IP-type heatmaps with error-distribution donuts |
-| **Incidents tab** | Table of detected anomalies (`z ≥ 2.0`) with inline sparkline trends and CSV export |
-| **Customer Success brief** | Generates a plain-English summary for any customer |
+| **Sidebar filters** | Customer selector and time window (All data, Last 30 / 14 / 7 days, Custom), plus the data range shown (Sep 20 – Dec 18, 2026) |
+| **KPI strip** | Requests (100,000), accuracy (96.50%), FN fragmentation (2,178), FP collision (1,324) and anomaly days (14), each with a period-over-period comparison and a "no anomalies in the last 7 days" status |
+| **Overview tab** | Daily accuracy with a 7-day trend line and red markers on flagged days, an annotation for the biggest one-day drop (5.2 pts), and a customer health table with accuracy bars and daily trend sparklines |
+| **Root Causes tab** | Top affected browser, top IP segment and incognito share, then errors by browser version, errors by IP segment, an error-mix donut (62.2% FN / 37.8% FP) and a browser × IP heatmap |
+| **Incidents tab** | Queue of 14 flagged days across 11 customers, with FN/FP counts, accuracy and z-score, and a CSV download |
+| **Customer Success brief** | Generates a plain-English summary for the current selection, with a recommended next step and a `.txt` download |
 
-<!-- Add portal screenshots here, e.g. ![Overview](docs/overview.png) ![Root causes](docs/root_causes.png) ![Incidents](docs/incidents.png) -->
+### Screenshots
+
+**Overview:** daily accuracy with a 7-day trend and red flag bars. Accuracy falls from about 97% to about 93% after Nov 19 (the Safari 18.0 wave) and recovers by early December, when the wave ends.
+
+![Overview tab](docs/portal_overview.png)
+
+**Root causes:** errors by browser version and IP segment. VPN/proxy errors are mostly collisions (orange), while residential errors are mostly fragmentations (blue).
+
+![Root causes tab](docs/portal_root_causes.png)
+
+**Incidents:** the flagged-day queue with industry, FN/FP counts, accuracy and z-score, led by `cust_03_swiftremit` on Nov 19 (85.4% accurate). Exportable to CSV.
+
+![Incidents tab](docs/portal_incidents.png)
+
+**Customer Success brief:** a copy-and-paste summary for a ticket or email.
+
+![Customer Success brief tab](docs/portal_customer_brief.png)
+
 
 ---
 
@@ -231,6 +263,11 @@ device-id-accuracy-monitor/
 │   ├── 01_generate_events.py               # 100,000 synthetic events with 3 planted incidents
 │   ├── 02_load_to_sql.py                   # CSV → SQL Server with explicit types
 │   └── 03_anomaly_detection.py             # rolling z-score + Parquet export
+├── docs/                                   # portal screenshots used in this README
+│   ├── portal_overview.png
+│   ├── portal_root_causes.png
+│   ├── portal_incidents.png
+│   └── portal_customer_brief.png
 ├── playbooks/                              # customer-communication playbooks
 ├── app.py                                  # Streamlit investigation portal
 ├── requirements.txt                        # runtime packages for the app
@@ -279,6 +316,8 @@ pip install -r requirements.txt sqlalchemy pyodbc   # ETL needs the database con
 - **Confidence separates errors perfectly by construction.** Every correct event scores 0.92 or higher and every error 0.84 or lower. Real confidence scores overlap far more.
 - **Small daily samples.** A customer-day averages about 74 requests, so one or two errors can move the daily rate by a point or more. This produces noise-driven flags (9 of the 14).
 - **Alerting is near its mathematical ceiling.** See §4.3: with the current-day-included 7-day window, `z ≥ 2.0` is almost the largest value reachable (2.27).
+- **The portal ranks by count, not rate.** "Top affected browser: Chrome 130" and "top IP segment: residential" simply reflect the largest segments (see §2.2b). The brief's recommended next step (check Chrome 130 privacy changes) follows from that ranking, while the rates point to Safari 18.0 and VPN/proxy traffic.
+- **Two accuracy figures.** The KPI strip shows **96.50%** (all requests pooled) while the brief's "average accuracy" reads **96.75%**, the simple average of daily customer accuracies. Small days weigh as much as large ones in the second figure.
 - **The portal shows snapshots.** `app.py` reads Parquet files, not the live database. Results update only when `03_anomaly_detection.py` is re-run.
 - **One fixed random seed.** Findings come from one simulated run; they are reproducible but not a statistical sample of many runs.
 
@@ -286,6 +325,8 @@ pip install -r requirements.txt sqlalchemy pyodbc   # ETL needs the database con
 
 ## 10. Next Steps
 
+- [ ] **Rank by error rate in the portal** (or show count and rate together) so the top-affected callouts and the brief's recommendation point at Safari 18.0 and VPN/proxy traffic.
+- [ ] **Use one accuracy definition** (pooled, volume-weighted) across the KPI strip and the brief.
 - [ ] **Fix the baseline.** Compute rolling statistics on *previous* days only (shifted by one day) and use a longer window. A quick re-test with a 28-day prior baseline and `z ≥ 3` flagged 33 customer-days, 23 of them inside incident windows, against 5 of 14 today.
 - [ ] **Add a portfolio and segment level alert** (e.g. error rate for "Safari 18.0" across all customers) so a wave like the Safari incident triggers on day one.
 - [ ] **Add a minimum-volume rule** so low-traffic customer-days don't raise noisy alerts.
